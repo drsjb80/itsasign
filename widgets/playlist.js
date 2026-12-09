@@ -12,7 +12,7 @@ const ITEM_PLAYERS = {
 };
 
 export function create(widget, config) {
-  const el = createCard(widget.title || 'Playlist');
+  const el = createCard(widget.title || null);
 
   const meta = document.createElement('div');
   meta.className = 'meta-row';
