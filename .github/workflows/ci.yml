@@ -15,8 +15,11 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: '24'
-      - run: npm install
-      - run: npm audit
+      - run: npm ci
+      # Any advisory in what the sign actually runs fails the build...
+      - run: npm audit --omit=dev
+      # ...and so does a high or critical one anywhere, dev tools included.
+      - run: npm audit --audit-level=high
 
   lint:
     name: Lint
@@ -26,7 +29,7 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: '24'
-      - run: npm install
+      - run: npm ci
       - run: npm run lint
 
   test:
@@ -37,5 +40,5 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: '24'
-      - run: npm install
+      - run: npm ci
       - run: npm test
