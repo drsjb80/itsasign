@@ -32,7 +32,7 @@ A widget is a JavaScript module in `widgets/` that exports:
 - `type`: a string used in `config.json`
 - `create(widget, config)`: a function that returns a DOM element
 
-`index.html` dynamically imports all plugin modules listed in `config.json` under `plugins`.
+`index.html` dynamically imports `widgets/<type>.js` for each widget `type` used in `config.json` panels. If `config.json` has a top-level `plugins` array, exactly those module paths are imported instead.
 
 ## 1. Create a widget module
 
@@ -80,16 +80,17 @@ When adding a new widget stylesheet:
 
 3. Keep selectors widget-scoped (for example .news-widget, .news-title) to avoid collisions.
 
-## 2. Register the module in config.json
+## 2. Name the module after its type
 
-Add the new module path to the top-level `plugins` array in `config.json`.
+Save the module as `widgets/<type>.js` (for example `widgets/news.js` for `type: 'news'`). Type names must be lowercase letters, digits and dashes. Nothing else needs registering.
+
+Only if the module lives somewhere else, add a top-level `plugins` array listing every module path to load (it replaces the automatic lookup):
 
 ```json
 "plugins": [
   "./widgets/clock.js",
-  "./widgets/weather.js",
   "./widgets/playlist.js",
-  "./widgets/news.js"
+  "./elsewhere/news.js"
 ]
 ```
 
@@ -110,7 +111,7 @@ Under `panels[].widgets`, add an object with `type` matching the module export.
 After saving files and reloading the page:
 - If the widget renders, setup is complete.
 - If you see "Unknown widget type", check:
-  - The module is in `plugins`
+  - The file is named `widgets/<type>.js` (or is listed in `plugins`, if you use that)
   - `type` in module matches `type` in `config.json`
   - The module file path is correct
 

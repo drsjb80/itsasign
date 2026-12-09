@@ -12,6 +12,7 @@
 
   <script type="module">
     import { createCard, escapeHtml } from './widgets/utils.js';
+    import { pluginPathsFor } from './widgets/plugin-paths.js';
 
     const DEFAULT_CONFIG_RELOAD_MS = 60 * 60 * 1000;
     let configReloadTimer = null;
@@ -33,13 +34,23 @@
     async function main() {
       const config = await loadJson('config.json');
       scheduleConfigReload(Number(config.reloadConfigMs) || DEFAULT_CONFIG_RELOAD_MS);
-      const plugins = await loadPlugins(config.plugins || []);
+      const plugins = await loadPlugins(pluginPathsFor(config));
       renderApp(config, plugins);
     }
 
+    // A module that fails to load is skipped (its widgets then show
+    // "Unknown widget type") rather than blanking the whole sign.
     async function loadPlugins(paths) {
-      const modules = await Promise.all(paths.map(p => import(p)));
-      return new Map(modules.map(m => [m.type, m]));
+      const results = await Promise.allSettled(paths.map(p => import(p)));
+      const plugins = new Map();
+      results.forEach((result, index) => {
+        if (result.status === 'fulfilled') {
+          plugins.set(result.value.type, result.value);
+        } else {
+          console.error(`[plugins] Could not load ${paths[index]}`, result.reason);
+        }
+      });
+      return plugins;
     }
 
     async function loadJson(path) {
