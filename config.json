@@ -61,17 +61,18 @@
             },
             {
               "type": "rss-feed",
-              "title": "AI",
               "url": "https://cacm.acm.org/category/artificial-intelligence-machine-learning/feed/"
             },
             {
               "type": "rss-feed",
-              "title": "BBC World News",
+              "url": "https://www.schneier.com/feed/atom/"
+            },
+            {
+              "type": "rss-feed",
               "url": "https://feeds.bbci.co.uk/news/world/rss.xml"
             },
             {
               "type": "rss-feed",
-              "title": "Computing and Society",
               "url": "https://cacm.acm.org/category/society/feed/"
             },
             {
@@ -81,17 +82,14 @@
             },
             {
               "type": "rss-feed",
-              "title": "SE and Languages",
               "url": "https://cacm.acm.org/category/software-engineering-and-programming-languages/feed/"
             },
             {
               "type": "rss-feed",
-              "title": "Security and Privacy",
               "url": "https://cacm.acm.org/category/security-and-privacy/feed/"
             },
             {
               "type": "rss-feed",
-              "title": "The Computing Profession",
               "url": "https://cacm.acm.org/category/computing-profession/feed/"
             }
           ]
