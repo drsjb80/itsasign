@@ -354,11 +354,11 @@ Global defaults:
 
 ### RSS feed items
 
-Fetch and display paginated RSS feeds using the Puppeteer server.
+Fetch and display paginated RSS 2.0 or Atom feeds using the Puppeteer server.
 
 Configuration:
 - `url`: feed URL (required)
-- `title`: display title (default: feed title)
+- `title`: optional display title override (default: the RSS `<title>` or Atom `<title>` from the feed itself)
 - `itemsPerPage`: items per slide (default from `config.rss.itemsPerPage`)
 - `itemDurationMs`: milliseconds per slide (default from `config.rss.itemDurationMs`)
 - `maxItems`: cap total items (default from `config.rss.maxItems`)

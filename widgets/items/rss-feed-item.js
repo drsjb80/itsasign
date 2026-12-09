@@ -110,35 +110,94 @@ async function fetchFeedViaRssServer(feedUrl) {
   return text;
 }
 
-function parseRssXml(xmlText, fallbackUrl = '') {
+// Parses either an RSS 2.0 or an Atom feed into one common shape.
+// Exported so it can be unit tested without the network.
+export function parseRssXml(xmlText, fallbackUrl = '') {
   const doc = new DOMParser().parseFromString(xmlText, 'text/xml');
   const parserError = doc.querySelector('parsererror');
   if (parserError) {
     throw new Error(`Invalid RSS/XML from ${fallbackUrl}`);
   }
 
+  const root = doc.documentElement;
+  if (root?.localName === 'feed') {
+    return parseAtomDocument(root, fallbackUrl);
+  }
+  return parseRssDocument(doc, fallbackUrl);
+}
+
+function parseRssDocument(doc, fallbackUrl) {
   const channel = doc.querySelector('channel');
-  const feedTitle = channel?.querySelector('title')?.textContent?.trim() || 'RSS Feed';
-  const feedLink = channel?.querySelector('link')?.textContent?.trim() || fallbackUrl;
-  const feedDescription = channel?.querySelector('description')?.textContent?.trim() || '';
 
   const items = [...doc.querySelectorAll('item')].map(item => ({
-    title: item.querySelector('title')?.textContent?.trim() || '(untitled)',
-    link: item.querySelector('link')?.textContent?.trim() || '',
-    pubDate: item.querySelector('pubDate')?.textContent?.trim() || '',
-    contentSnippet: item.querySelector('description')?.textContent?.trim() || '',
+    title: childText(item, 'title') || '(untitled)',
+    link: childText(item, 'link'),
+    pubDate: childText(item, 'pubDate'),
+    contentSnippet: childText(item, 'description'),
     thumbnailUrl: extractThumbnailFromXmlItem(item)
   }));
 
   return {
     source: 'rss',
     feed: {
-      title: feedTitle,
-      link: feedLink,
-      description: feedDescription
+      // Only direct children: <image> also has a <title> we must not pick up.
+      title: childText(channel, 'title') || 'RSS Feed',
+      link: childText(channel, 'link') || fallbackUrl,
+      description: childText(channel, 'description')
     },
     items
   };
+}
+
+function parseAtomDocument(feedEl, fallbackUrl) {
+  const items = childElements(feedEl, 'entry').map(entry => ({
+    title: childText(entry, 'title') || '(untitled)',
+    link: atomLinkHref(entry),
+    pubDate: childText(entry, 'published') || childText(entry, 'updated'),
+    contentSnippet: childText(entry, 'summary') || childText(entry, 'content'),
+    thumbnailUrl: extractThumbnailFromXmlItem(entry)
+  }));
+
+  return {
+    source: 'atom',
+    feed: {
+      title: childText(feedEl, 'title') || 'Atom Feed',
+      link: atomLinkHref(feedEl) || fallbackUrl,
+      description: childText(feedEl, 'subtitle')
+    },
+    items
+  };
+}
+
+// Direct child elements matching a local name (ignores XML namespace prefixes).
+function childElements(parent, localName) {
+  if (!parent) {
+    return [];
+  }
+  return [...parent.children].filter(child => child.localName === localName);
+}
+
+// Text of the first direct child with this local name that actually has text.
+// Skips empty ones such as <atom:link href="..."/> inside an RSS <channel>.
+function childText(parent, localName) {
+  for (const child of childElements(parent, localName)) {
+    const text = child.textContent?.trim();
+    if (text) {
+      return text;
+    }
+  }
+  return '';
+}
+
+// Atom puts URLs in href attributes; prefer rel="alternate" (the web page).
+function atomLinkHref(parent) {
+  const links = childElements(parent, 'link');
+  const alternate = links.find(link => {
+    const rel = link.getAttribute('rel');
+    return !rel || rel === 'alternate';
+  });
+  const chosen = alternate || links[0];
+  return chosen?.getAttribute('href')?.trim() || '';
 }
 
 async function showRssPage(stage, data) {
@@ -347,6 +406,13 @@ function extractThumbnailFromXmlItem(itemEl) {
   const encodedImage = extractFirstImageFromHtml(encodedHtml);
   if (encodedImage) {
     return encodedImage;
+  }
+
+  // Atom entries carry their HTML in <content> or <summary>.
+  const atomHtml = childText(itemEl, 'content') || childText(itemEl, 'summary');
+  const atomImage = extractFirstImageFromHtml(atomHtml);
+  if (atomImage) {
+    return atomImage;
   }
 
   return '';
