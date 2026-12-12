@@ -185,7 +185,7 @@ async function fetchRssWithPuppeteer(feedUrl, timeoutMs = 15000) {
 // True when the text is an RSS, Atom or RDF feed rather than, say, an HTML
 // bot-challenge page served in its place.
 function looksLikeFeed(text) {
-  const head = text.slice(0, 4096).replace(/^﻿/, '');
+  const head = text.slice(0, 4096).replace(/^\uFEFF/, '');
   if (/<!DOCTYPE\s+html|<html[\s>]/i.test(head)) return false;
   return /<(rss|feed|rdf:RDF)[\s>]/i.test(head);
 }
