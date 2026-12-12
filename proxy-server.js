@@ -10,6 +10,10 @@ let browserStarting = false;
 const cache = new Map();
 const resourceCache = new Map();
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
+// A failed feed is not retried upstream for this long, so a sign that loops
+// on one broken feed doesn't hammer the site into rate-limiting us (HTTP 429).
+const FAILURE_TTL_MS = 5 * 60 * 1000;
+const failureCache = new Map();
 
 function getCachedContent(url) {
   const cached = cache.get(url);
@@ -157,6 +161,10 @@ async function fetchRssWithPuppeteer(feedUrl, timeoutMs = 15000) {
       `mainResponseStatus=${mainResponseStatus} elapsed=${Date.now() - start}ms`
     );
 
+    if (mainResponseStatus !== null && mainResponseStatus >= 400) {
+      throw new Error(`HTTP ${mainResponseStatus} for ${feedUrl}`);
+    }
+
     if (responseBody) {
       console.log(`  [puppeteer] using buffered response body (${responseBody.length} bytes)`);
       return responseBody.toString('utf-8');
@@ -172,6 +180,34 @@ async function fetchRssWithPuppeteer(feedUrl, timeoutMs = 15000) {
   } finally {
     await page.close();
   }
+}
+
+// True when the text is an RSS, Atom or RDF feed rather than, say, an HTML
+// bot-challenge page served in its place.
+function looksLikeFeed(text) {
+  const head = text.slice(0, 4096).replace(/^﻿/, '');
+  if (/<!DOCTYPE\s+html|<html[\s>]/i.test(head)) return false;
+  return /<(rss|feed|rdf:RDF)[\s>]/i.test(head);
+}
+
+// Plain HTTP first: some sites (e.g. schneier.com) answer headless Chrome
+// with a JavaScript challenge but serve the feed to an ordinary request.
+// Puppeteer stays as the fallback for sites that need a real browser.
+async function fetchFeed(feedUrl) {
+  try {
+    const { buffer } = await fetchResource(feedUrl);
+    const text = buffer.toString('utf-8');
+    if (looksLikeFeed(text)) return text;
+    console.warn(`  [fetch-rss] plain fetch did not return a feed for ${feedUrl}, trying puppeteer`);
+  } catch (error) {
+    console.warn(`  [fetch-rss] plain fetch failed for ${feedUrl} (${error.message}), trying puppeteer`);
+  }
+
+  const content = await fetchRssWithPuppeteer(feedUrl);
+  if (!looksLikeFeed(content)) {
+    throw new Error(`Response from ${feedUrl} is not an RSS/Atom feed (bot challenge or HTML page?)`);
+  }
+  return content;
 }
 
 const server = http.createServer(async (req, res) => {
@@ -215,16 +251,26 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    const failure = failureCache.get(feedUrl);
+    if (failure && Date.now() - failure.timestamp < FAILURE_TTL_MS) {
+      console.log(`  ✗ Recently failed, not retrying yet: ${feedUrl}`);
+      res.writeHead(502, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: failure.message }));
+      return;
+    }
+
     console.log(`  Fetching (not cached): ${feedUrl}`);
 
     try {
-      const content = await fetchRssWithPuppeteer(feedUrl);
+      const content = await fetchFeed(feedUrl);
       setCacheContent(feedUrl, content);
+      failureCache.delete(feedUrl);
       console.log(`  ✓ Success: ${feedUrl} (${content.length} bytes)`);
       res.writeHead(200, { 'Content-Type': 'text/xml' });
       res.end(content);
     } catch (error) {
       logError(`Error fetching ${feedUrl}`, error);
+      failureCache.set(feedUrl, { message: error.message, timestamp: Date.now() });
       res.writeHead(500, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ error: error.message }));
     }
