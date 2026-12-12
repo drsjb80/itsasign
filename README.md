@@ -9,7 +9,7 @@ ItsaSign is an extensible digital signage application that renders configurable 
 ## What It Does
 
 - Renders a full-screen digital signage layout from `config.json`
-- Supports plugin-based widgets loaded dynamically from the `plugins` array in config
+- Supports plugin-based widgets loaded dynamically: each widget `type` in config loads `widgets/<type>.js`
 - Includes built-in widgets for:
   - Clock
   - Weather
@@ -87,7 +87,7 @@ Reboot.
 
 Primary configuration lives in `config.json`:
 
-- `plugins`: module paths for widget plugins
+- `plugins`: optional list of widget module paths. Omit it and each widget `type` used in `panels` loads `./widgets/<type>.js`. Give it to load modules from elsewhere (only the listed modules are then loaded)
 - `layout`: CSS grid columns/rows
 - `panels`: panel definitions and per-panel `widgets`
 - `rss.fontScale`: optional global RSS text scale factor (default `1`)
@@ -98,7 +98,7 @@ Primary configuration lives in `config.json`:
 - `images.durationMs`: optional global image duration default (default `10000`)
 - `images.fit`: optional global image fit default (default `cover`)
 
-Example plugin list:
+Example explicit plugin list (usually unnecessary):
 
     "plugins": [
       "./widgets/clock.js",
@@ -257,7 +257,7 @@ The XKCD widget fetches the current comic from the XKCD API and displays it with
 
 ## Extending With New Widgets
 
-Add new widget modules under `widgets/`, then register them in `config.json` under `plugins`.
+Add a new widget module as `widgets/<type>.js`; using that `type` in a panel in `config.json` loads it automatically.
 
 For full step-by-step instructions and templates, see `WIDGET.md`.
 
@@ -299,7 +299,8 @@ For full step-by-step instructions and templates, see `WIDGET.md`.
 
 ### 3. `Unknown widget type` appears
 
-- Ensure the widget module path is listed in `plugins` in `config.json`.
+- Ensure the module file is named `widgets/<type>.js` (lowercase letters, digits and dashes), or, if `config.json` has a `plugins` list, that its path is listed there.
+- Check the browser console for a `[plugins] Could not load` error.
 - Ensure the module exports `type` and `create(widget, config)`.
 - Ensure the widget `type` in panel config exactly matches the exported `type` string.
 
