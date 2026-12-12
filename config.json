@@ -61,6 +61,11 @@
             },
             {
               "type": "rss-feed",
+              "title": "Wirecutter",
+              "url": "https://www.nytimes.com/wirecutter/feed/"
+            },
+            {
+              "type": "rss-feed",
               "title": "AI",
               "url": "https://cacm.acm.org/category/artificial-intelligence-machine-learning/feed/"
             },
